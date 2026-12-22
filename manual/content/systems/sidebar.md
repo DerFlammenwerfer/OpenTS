@@ -26,7 +26,9 @@ related:
     id: diplomacy
 ---
 
-The sidebar is the fixed-width panel along the right edge of the screen. From the top down it holds the credit readout, the radar pane, four mode buttons, and two strips of cameos with the power bar running down their left side. The panel stays up for the whole match. An observer gets the panel with both strips empty.
+The sidebar is the fixed-width panel along one edge of the screen. From the top down it holds the credit readout, the radar pane, four mode buttons, and two strips of cameos with the power bar running down their left side. The panel stays up for the whole match. An observer gets the panel with both strips empty.
+
+Six vertical buttons to the left of the power bar filter both cameo strips by category. Main Structures is selected in a new or loaded game, and each button's tooltip gives the full category name. Defenses & Powers includes walls, gates, structures grouped with base defenses, and superweapon cameos. Ground Vehicles includes unit types without [`Naval=yes`](/keys/naval/#scope-unittype); Naval Vehicles includes those with it. Aircraft and infantry have their own categories.
 
 ## What the strips list
 
@@ -34,7 +36,7 @@ A cameo appears on a strip when one of the player's structures offers its type. 
 
 Each such structure offers a whole category at once: every type in the list its [`Factory=`](/keys/factory/) names (`[BuildingTypes]`, `[VehicleTypes]`, `[InfantryTypes]` or `[AircraftTypes]`). A type reaches the strip only if [the house may build it](/systems/production/#what-a-house-may-build) and some structure the house owns could produce it. The build limit is the one exception: a type the house already owns as many of as a positive [`BuildLimit=`](/keys/buildlimit/) allows still reaches the strip, darkened. A type already on the strip is not added again.
 
-The left strip holds structures. The right strip holds everything else: vehicles, infantry, aircraft and [superweapon cameos](/systems/superweapons/#the-sidebar-cameo).
+The left strip holds structures. The right strip holds everything else: vehicles, infantry, aircraft and [superweapon cameos](/systems/superweapons/#the-sidebar-cameo). The category buttons limit which entries from both strips are visible.
 
 ### The order of the strips
 

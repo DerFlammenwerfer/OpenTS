@@ -37,6 +37,7 @@
 #include "power.h"
 #include "shapebtn.h"
 #include "stage.h"
+#include "textbtn.h"
 
 #include "rtti.hh"
 #include "super.hh"
@@ -73,9 +74,31 @@ class SidebarClass : public PowerClass
 			BUTTON_SPACING=27,				/// Spacing between the top row buttons (in pixels).
 
 			GADGET_CAMEO=1000,				/// Tooltip ID of the first cameo slot.
+			BUTTON_CAMEO_FILTER=300,		/// Tooltip ID of the first cameo filter button.
+			CAMEO_FILTER_COUNT=6,
 
 			COLUMNS=2						// Number of side strips on sidebar.
 		};
+
+		enum CameoFilterType {
+			CAMEO_FILTER_MAIN_STRUCTURES,
+			CAMEO_FILTER_DEFENSES_AND_POWERS,
+			CAMEO_FILTER_INFANTRY,
+			CAMEO_FILTER_GROUND_VEHICLES,
+			CAMEO_FILTER_AIR_VEHICLES,
+			CAMEO_FILTER_NAVAL_VEHICLES
+		};
+
+		class CameoFilterButtonClass : public TextButtonClass
+		{
+			public:
+				CameoFilterButtonClass(void);
+				virtual int Draw_Me(int forced=false) override;
+
+				int DrawOffsetX;
+		};
+
+		static CameoFilterButtonClass CameoFilterButton[CAMEO_FILTER_COUNT];
 
 		static ShapeSet const * SidebarShape;
 
@@ -335,6 +358,12 @@ class SidebarClass : public PowerClass
 					FactoryClass * Factory;								// Production manager.
 				};
 				BuildType Buildables[MAX_BUILDABLES];
+
+				int Visible_Count(void) const;
+				BuildType const * Visible_Buildable_At(int index) const;
+				int Visible_Index_Of(BuildType const & entry) const;
+
+				CameoFilterType FilterCategory;
 
 				/*
 				**	Pointer to the shape data for small versions of the logos. These are used as

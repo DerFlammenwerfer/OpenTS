@@ -115,6 +115,7 @@
 #include "suprtype.h"
 #include "surface.h"
 #include "techtype.h"
+#include "unittype.h"
 #include "ui/uishell.h"
 #include "uitooltip.h"
 #include "utf8.h"
@@ -161,6 +162,7 @@ ShapeButtonClass SidebarClass::Repair;
 ShapeButtonClass SidebarClass::Power;
 ShapeButtonClass SidebarClass::Upgrade;
 ShapeButtonClass SidebarClass::Waypoint;
+SidebarClass::CameoFilterButtonClass SidebarClass::CameoFilterButton[CAMEO_FILTER_COUNT];
 ShapeButtonClass SidebarClass::StripClass::UpButton[COLUMNS];
 ShapeButtonClass SidebarClass::StripClass::DownButton[COLUMNS];
 SidebarClass::StripClass::SelectClass
@@ -193,6 +195,16 @@ enum CameoGroupType {
 	CAMEO_GROUP_WALL,
 	CAMEO_GROUP_GATE,
 	CAMEO_GROUP_DEFENSE
+};
+
+static char const * CameoFilterLabels[SidebarClass::CAMEO_FILTER_COUNT] = {"M", "D", "I", "G", "A", "N"};
+static int const CameoFilterTooltipText[SidebarClass::CAMEO_FILTER_COUNT] = {
+	TXT_CAMEO_FILTER_MAIN_STRUCTURES,
+	TXT_CAMEO_FILTER_DEFENSES_AND_POWERS,
+	TXT_CAMEO_FILTER_INFANTRY,
+	TXT_CAMEO_FILTER_GROUND_VEHICLES,
+	TXT_CAMEO_FILTER_AIR_VEHICLES,
+	TXT_CAMEO_FILTER_NAVAL_VEHICLES
 };
 
 /*
@@ -279,6 +291,57 @@ static CameoOrderType Cameo_Order(SidebarClass::StripClass::BuildType const & en
 	}
 
 	return(order);
+}
+
+
+static SidebarClass::CameoFilterType Cameo_Filter_For(SidebarClass::StripClass::BuildType const & entry)
+{
+	CameoOrderType order = Cameo_Order(entry);
+
+	switch (order.Category) {
+		case CAMEO_CATEGORY_SUPERWEAPON:
+			return(SidebarClass::CAMEO_FILTER_DEFENSES_AND_POWERS);
+
+		case CAMEO_CATEGORY_INFANTRY:
+			return(SidebarClass::CAMEO_FILTER_INFANTRY);
+
+		case CAMEO_CATEGORY_AIRCRAFT:
+			return(SidebarClass::CAMEO_FILTER_AIR_VEHICLES);
+
+		case CAMEO_CATEGORY_UNIT: {
+			TechnoTypeClass const * tech = Fetch_Techno_Type(entry.BuildableType, entry.BuildableID);
+			UnitTypeClass const * unit = static_cast<UnitTypeClass const *>(tech);
+			return(unit != NULL && unit->IsNaval
+				? SidebarClass::CAMEO_FILTER_NAVAL_VEHICLES
+				: SidebarClass::CAMEO_FILTER_GROUND_VEHICLES);
+		}
+
+		case CAMEO_CATEGORY_BUILDING:
+			return(order.Group == CAMEO_GROUP_NORMAL
+				? SidebarClass::CAMEO_FILTER_MAIN_STRUCTURES
+				: SidebarClass::CAMEO_FILTER_DEFENSES_AND_POWERS);
+
+		default:
+			return(SidebarClass::CAMEO_FILTER_MAIN_STRUCTURES);
+	}
+}
+
+
+SidebarClass::CameoFilterButtonClass::CameoFilterButtonClass(void) :
+	TextButtonClass(),
+	DrawOffsetX(0)
+{
+	IsNoBackground = false;
+}
+
+
+int SidebarClass::CameoFilterButtonClass::Draw_Me(int forced)
+{
+	int original_x = X;
+	X += DrawOffsetX;
+	int drawn = TextButtonClass::Draw_Me(forced);
+	X = original_x;
+	return(drawn);
 }
 
 
@@ -402,6 +465,14 @@ void SidebarClass::Init_Clear(void)
 
 	Column[0].Init_Clear();
 	Column[1].Init_Clear();
+	Column[0].IsToRedraw = true;
+	Column[1].IsToRedraw = true;
+	Column[0].FilterCategory = CAMEO_FILTER_MAIN_STRUCTURES;
+	Column[1].FilterCategory = CAMEO_FILTER_MAIN_STRUCTURES;
+	for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
+		CameoFilterButton[index].IsOn = index == CAMEO_FILTER_MAIN_STRUCTURES;
+		CameoFilterButton[index].Flag_To_Redraw();
+	}
 
 	Activate(false);
 }
@@ -484,6 +555,18 @@ void SidebarClass::Init_IO(void)
 		Waypoint.ReflectButtonState = true;
 
 		Waypoint.Enable();
+
+		for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
+			CameoFilterButtonClass & button = CameoFilterButton[index];
+			button.ID = BUTTON_CAMEO_FILTER + index;
+			button.Set_Text(CameoFilterLabels[index]);
+			button.Set_Style(TextPrintType(TPF_6POINT|TPF_CENTER|TPF_METAL12));
+			button.Set_Size(8, 30);
+			button.Set_Flags(GadgetClass::LEFTPRESS | GadgetClass::LEFTRELEASE);
+			button.IsSticky = true;
+			button.IsToggleType = true;
+			button.IsOn = index == Column[0].FilterCategory;
+		}
 
 		Column[0].Init_IO(0);
 		Column[1].Init_IO(1);
@@ -980,6 +1063,9 @@ void SidebarClass::Draw_It(bool complete)
 		Upgrade.Draw_Me(true);
 		Power.Draw_Me(true);
 		Waypoint.Draw_Me(true);
+		for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
+			CameoFilterButton[index].Draw_Me(true);
+		}
 		IsToBlitSidebar = true;
 	}
 
@@ -1126,6 +1212,32 @@ void SidebarClass::AI(KeyNumType & input, Point2D const & xy)
 		if (input == (BUTTON_UPGRADE|KN_BUTTON)) {
 			Sell_Mode_Control(-1);
 		}
+
+		for (int category = 0; category < CAMEO_FILTER_COUNT; category++) {
+			if (input != ((BUTTON_CAMEO_FILTER + category)|KN_BUTTON)) {
+				continue;
+			}
+
+			for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
+				CameoFilterButton[index].IsOn = index == category;
+				CameoFilterButton[index].Flag_To_Redraw();
+			}
+			for (int column = 0; column < COLUMNS; column++) {
+				Column[column].FilterCategory = CameoFilterType(category);
+				Column[column].TopIndex = 0;
+				Column[column].Scroller = 0;
+				Column[column].Slid = 0;
+				Column[column].IsScrolling = false;
+				Column[column].Flag_To_Redraw();
+			}
+			if (ToolTips != NULL) {
+				ToolTips->Reset_Current();
+			}
+			IsToRedraw = true;
+			Flag_To_Redraw();
+			input = KN_NONE;
+			break;
+		}
 	}
 
 	if ((!IsRepairMode) && Repair.IsOn) {
@@ -1245,6 +1357,10 @@ bool SidebarClass::Activate(int control)
 			Add_A_Button(Power);
 			Waypoint.Zap();
 			Add_A_Button(Waypoint);
+			for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
+				CameoFilterButton[index].Zap();
+				Add_A_Button(CameoFilterButton[index]);
+			}
 			Column[0].Activate();
 			Column[1].Activate();
 			Background.Zap();
@@ -1257,6 +1373,9 @@ bool SidebarClass::Activate(int control)
 			Remove_A_Button(Upgrade);
 			Remove_A_Button(Power);
 			Remove_A_Button(Waypoint);
+			for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
+				Remove_A_Button(CameoFilterButton[index]);
+			}
 			Remove_A_Button(Background);
 			Column[0].Deactivate();
 			Column[1].Deactivate();
@@ -1303,7 +1422,8 @@ SidebarClass::StripClass::StripClass(InitClass const &) :
 	Scroller(0),
 	Slid(0),
 	LastSlid(0),
-	BuildableCount(0)
+	BuildableCount(0),
+	FilterCategory(CAMEO_FILTER_MAIN_STRUCTURES)
 {
 	for (int index = 0; index < MAX_BUILDABLES; index++) {
 		Buildables[index].BuildableID = 0;
@@ -1553,7 +1673,7 @@ bool SidebarClass::StripClass::Scroll(bool up)
 		if (!TopIndex) return(false);
 		Scroller--;
 	} else {
-		if (TopIndex+Map.Max_Visible() >= BuildableCount) return(false);
+		if (TopIndex+Map.Max_Visible() >= Visible_Count()) return(false);
 		Scroller++;
 	}
 	return(true);
@@ -1574,10 +1694,55 @@ bool SidebarClass::StripClass::Page(bool up)
 		if (!TopIndex) return(false);
 		Scroller-=Map.Max_Visible();
 	} else {
-		if (TopIndex+Map.Max_Visible() >= BuildableCount) return(false);
+		if (TopIndex+Map.Max_Visible() >= Visible_Count()) return(false);
 		Scroller+=Map.Max_Visible();
 	}
 	return(true);
+}
+
+
+int SidebarClass::StripClass::Visible_Count(void) const
+{
+	int count = 0;
+	for (int index = 0; index < BuildableCount; index++) {
+		if (Cameo_Filter_For(Buildables[index]) == FilterCategory) {
+			count++;
+		}
+	}
+	return(count);
+}
+
+
+SidebarClass::StripClass::BuildType const * SidebarClass::StripClass::Visible_Buildable_At(int index) const
+{
+	if (index < 0) {
+		return(NULL);
+	}
+
+	for (int buildable = 0; buildable < BuildableCount; buildable++) {
+		if (Cameo_Filter_For(Buildables[buildable]) == FilterCategory) {
+			if (index == 0) {
+				return(&Buildables[buildable]);
+			}
+			index--;
+		}
+	}
+	return(NULL);
+}
+
+
+int SidebarClass::StripClass::Visible_Index_Of(BuildType const & entry) const
+{
+	int visible_index = 0;
+	for (int index = 0; index < BuildableCount; index++) {
+		if (Cameo_Filter_For(Buildables[index]) == FilterCategory) {
+			if (Buildables[index] == entry) {
+				return(visible_index);
+			}
+			visible_index++;
+		}
+	}
+	return(-1);
 }
 
 
@@ -1673,7 +1838,7 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, Point2D const & xy)
 	**	logic handler. This might result in up or down scrolling.
 	*/
 	if (!IsScrolling && Scroller) {
-		if (BuildableCount <= Map.Max_Visible()) {
+		if (Visible_Count() <= Map.Max_Visible()) {
 			Scroller = 0;
 		} else {
 
@@ -1694,7 +1859,7 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, Point2D const & xy)
 				}
 
 			} else {
-				if (TopIndex+Map.Max_Visible() >= BuildableCount) {
+				if (TopIndex+Map.Max_Visible() >= Visible_Count()) {
 					Scroller = 0;
 				} else {
 					Scroller--;
@@ -1791,9 +1956,10 @@ char const * SidebarClass::StripClass::Help_Text(int id)
 	int i = id + TopIndex;
 
 	if (GameActive) {
-		if (i < BuildableCount) {
-			if (Buildables[i].BuildableType == RTTI_SPECIAL) {
-				auto superweapon = SuperWeaponTypes[Buildables[i].BuildableID];
+		BuildType const * entry = Visible_Buildable_At(i);
+		if (entry != NULL) {
+			if (entry->BuildableType == RTTI_SPECIAL) {
+				auto superweapon = SuperWeaponTypes[entry->BuildableID];
 
 				if (superweapon->Description.empty()) {
 					return(superweapon->Full_Name());
@@ -1804,7 +1970,7 @@ char const * SidebarClass::StripClass::Help_Text(int id)
 				return(text.c_str());
 			}
 
-			TechnoTypeClass const * choice = Fetch_Techno_Type(Buildables[i].BuildableType, Buildables[i].BuildableID);
+			TechnoTypeClass const * choice = Fetch_Techno_Type(entry->BuildableType, entry->BuildableID);
 			if (choice == NULL) {
 				return(NULL);
 			}
@@ -1866,6 +2032,7 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 			ShapeSet const * shapefile = NULL;
 
 			int index = i+TopIndex;
+			BuildType const * entry = Visible_Buildable_At(index);
 			int x = X;
 			int y = COLUMN_ONE_Y + i * OBJECT_HEIGHT;
 
@@ -1891,12 +2058,12 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 			**	Fetch the shape number for the object type located at this current working
 			**	slot. This shape pointer is used to draw the underlying graphic there.
 			*/
-			if (index < BuildableCount) {
+			if (entry != NULL) {
 				SuperWeaponType spc = SUPER_NONE;
 
-				if (Buildables[index].BuildableType != RTTI_SPECIAL) {
+				if (entry->BuildableType != RTTI_SPECIAL) {
 
-					obj = Fetch_Techno_Type(Buildables[index].BuildableType, Buildables[index].BuildableID);
+					obj = Fetch_Techno_Type(entry->BuildableType, entry->BuildableID);
 					if (obj != NULL) {
 
 						name = obj->Full_Name();
@@ -1914,12 +2081,12 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 							isbusy = true;
 						}
 
-						if (!isbusy && PlayerPtr->Can_Build(Fetch_Techno_Type(Buildables[index].BuildableType, Buildables[index].BuildableID), false, false) == -1) {
+						if (!isbusy && PlayerPtr->Can_Build(Fetch_Techno_Type(entry->BuildableType, entry->BuildableID), false, false) == -1) {
 							isbusy = true;
 						}
 
 						shapefile = (ShapeSet const *)obj->Get_Cameo_Data();
-						factory = Buildables[index].Factory;
+						factory = entry->Factory;
 						if (factory != NULL) {
 							production	= true;
 							completed	= factory->Has_Completed();
@@ -1944,7 +2111,7 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 
 				} else {
 
-					spc = SuperWeaponType(Buildables[index].BuildableID);
+					spc = SuperWeaponType(entry->BuildableID);
 					name = SuperWeaponTypes[spc]->Full_Name();
 					shapefile = Get_Special_Cameo(spc);
 
@@ -2096,8 +2263,9 @@ bool SidebarClass::StripClass::Recalc(void)
 	BuildType * unshifted = new BuildType[max_visible];
 
 	for (int i = 0; i < max_visible; i++) {
-		if (i + TopIndex < BuildableCount) {
-			unshifted[i] = Buildables[i + TopIndex];
+		BuildType const * entry = Visible_Buildable_At(i + TopIndex);
+		if (entry != NULL) {
+			unshifted[i] = *entry;
 		}
 	}
 
@@ -2164,10 +2332,11 @@ bool SidebarClass::StripClass::Recalc(void)
 			}
 		}
 
+		int visible_count = Visible_Count();
 		int newpos;
-		if (got_old && BuildableCount != 0) {
-			for (newpos = 0; newpos < BuildableCount; newpos++) {
-				if (Buildables[newpos] == unshifted[oldpos]) {
+		if (got_old && visible_count != 0) {
+			for (newpos = 0; newpos < visible_count; newpos++) {
+				if (*Visible_Buildable_At(newpos) == unshifted[oldpos]) {
 					got_new = true;
 					break;
 				}
@@ -2176,10 +2345,12 @@ bool SidebarClass::StripClass::Recalc(void)
 
 		if (got_old && got_new) {
 			TopIndex = newpos - oldpos;
-			TopIndex = std::max(0, std::min(TopIndex, BuildableCount - max_visible));
+			TopIndex = std::max(0, std::min(TopIndex, visible_count - max_visible));
 		} else {
 			TopIndex = 0;
 		}
+	} else {
+		TopIndex = std::max(0, std::min(TopIndex, Visible_Count() - max_visible));
 	}
 
 	delete[] unshifted;
@@ -2200,7 +2371,11 @@ void SidebarClass::StripClass::Sort(void)
 		return;
 	}
 
-	BuildType const anchor = Buildables[std::max(0, std::min(TopIndex, BuildableCount - 1))];
+	BuildType const * anchor = Visible_Buildable_At(TopIndex);
+	if (anchor == NULL) {
+		anchor = &Buildables[0];
+	}
+	BuildType anchor_entry = *anchor;
 
 	CameoSortType sorted[MAX_BUILDABLES];
 	for (int index = 0; index < BuildableCount; index++) {
@@ -2226,14 +2401,12 @@ void SidebarClass::StripClass::Sort(void)
 
 	// A strip resting at its top stays there rather than following what was on that row.
 	if (TopIndex > 0) {
-		for (int index = 0; index < BuildableCount; index++) {
-			if (Buildables[index] == anchor) {
-				TopIndex = index;
-				break;
-			}
+		int anchor_index = Visible_Index_Of(anchor_entry);
+		if (anchor_index >= 0) {
+			TopIndex = anchor_index;
 		}
 	}
-	TopIndex = std::max(0, std::min(TopIndex, BuildableCount - Map.Max_Visible()));
+	TopIndex = std::max(0, std::min(TopIndex, Visible_Count() - Map.Max_Visible()));
 
 	// A tooltip on screen holds a copy of its text and outlives the cameo it describes.
 	if (ToolTips != NULL) {
@@ -2319,21 +2492,24 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType & k
 	}
 
 	int index = Strip->TopIndex + Index;
-	RTTIType otype = Strip->Buildables[index].BuildableType;
-	int oid = Strip->Buildables[index].BuildableID;
-	FactoryClass * factory = Strip->Buildables[index].Factory;
+	StripClass::BuildType const * entry = Strip->Visible_Buildable_At(index);
+	if (entry == NULL) {
+		return(BASECLASS::Action(flags, key));
+	}
+
+	RTTIType otype = entry->BuildableType;
+	int oid = entry->BuildableID;
+	FactoryClass * factory = entry->Factory;
 
 	TechnoTypeClass const * choice = NULL;
 	SuperWeaponType spc = SUPER_NONE;
 
 	Map.Override_Mouse_Shape(MOUSE_NORMAL);
 
-	if (index < Strip->BuildableCount) {
-		if (otype != RTTI_SPECIAL) {
-			choice = Fetch_Techno_Type(otype, oid);
-		} else {
-			spc = SuperWeaponType(oid);
-		}
+	if (otype != RTTI_SPECIAL) {
+		choice = Fetch_Techno_Type(otype, oid);
+	} else {
+		spc = SuperWeaponType(oid);
 	}
 
 	if (spc != SUPER_NONE) {
@@ -2715,6 +2891,13 @@ void SidebarClass::Reposition_Sidebar(void)
 	Waypoint.Flag_To_Redraw();
 	Waypoint.DrawOffsetX = -SidebarRect.X;
 
+	for (int category = 0; category < CAMEO_FILTER_COUNT; category++) {
+		CameoFilterButtonClass & button = CameoFilterButton[category];
+		button.Set_Position(SidebarRect.X, SidebarRect.Y + Column[0].Y + category * 32);
+		button.Flag_To_Redraw();
+		button.DrawOffsetX = -SidebarRect.X;
+	}
+
 	/*
 	 * Create the tooltips for the sidebar.
 	 */
@@ -2774,6 +2957,15 @@ void SidebarClass::Reposition_Sidebar(void)
 		tooltip.Region.Set(Waypoint.X, Waypoint.Y, Waypoint.Width, Waypoint.Height);
 		ToolTips->Remove(tooltip.ID);
 		ToolTips->Add(&tooltip);
+
+		for (int category = 0; category < CAMEO_FILTER_COUNT; category++) {
+			tooltip.ID = BUTTON_CAMEO_FILTER + category;
+			tooltip.Text = CameoFilterTooltipText[category];
+			tooltip.Region.Set(CameoFilterButton[category].X, CameoFilterButton[category].Y,
+				CameoFilterButton[category].Width, CameoFilterButton[category].Height);
+			ToolTips->Remove(tooltip.ID);
+			ToolTips->Add(&tooltip);
+		}
 	}
 
 	int x = 0;
@@ -2796,6 +2988,10 @@ void SidebarClass::Reposition_Sidebar(void)
 /// <returns>Returns with a pointer to the help text, or NULL if the gadget has none.</returns>
 const char * SidebarClass::Help_Text(int id)
 {
+	if (id >= BUTTON_CAMEO_FILTER && id < BUTTON_CAMEO_FILTER + CAMEO_FILTER_COUNT) {
+		return(Fetch_String(CameoFilterTooltipText[id - BUTTON_CAMEO_FILTER]));
+	}
+
 	const char *text = BASECLASS::Help_Text(id);
 	if (text == NULL) {
 		id = id - GADGET_CAMEO;
