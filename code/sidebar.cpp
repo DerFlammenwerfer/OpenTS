@@ -101,6 +101,7 @@
 #include "house.h"
 #include "incdec.h"
 #include "language/language.h"
+#include "lightcon.h"
 #include "map.h"
 #include "mixfile.h"
 #include "movie.h"
@@ -2584,7 +2585,7 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType & k
 	int index = Map.Column[0].TopIndex + Index * COLUMNS + Strip->ID;
 	StripClass::BuildType const * entry = Strip->Visible_Buildable_At(index);
 	if (entry == NULL) {
-		return(BASECLASS::Action(flags, key));
+		return(ControlClass::Action(flags, key));
 	}
 
 	RTTIType otype = entry->BuildableType;
