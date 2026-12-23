@@ -349,7 +349,7 @@ registered_commands:
   route_id: leftsidebarup
   kind: registered
   title: Structure List up
-  description: Scroll sidebar structure selection list upward.
+  description: Scroll the displayed sidebar category upward.
   category: Interface
   audience: player
   availability:
@@ -364,7 +364,7 @@ registered_commands:
   route_id: rightsidebarup
   kind: registered
   title: Unit List Up
-  description: Scroll sidebar unit selection list upward.
+  description: Scroll the displayed sidebar category upward.
   category: Interface
   audience: player
   availability:
@@ -394,7 +394,7 @@ registered_commands:
   route_id: leftsidebardown
   kind: registered
   title: Structure List Down
-  description: Scroll sidebar structure selection list downward.
+  description: Scroll the displayed sidebar category downward.
   category: Interface
   audience: player
   availability:
@@ -409,7 +409,7 @@ registered_commands:
   route_id: rightsidebardown
   kind: registered
   title: Unit List Down
-  description: Scroll sidebar unit selection list downward.
+  description: Scroll the displayed sidebar category downward.
   category: Interface
   audience: player
   availability:
@@ -439,7 +439,7 @@ registered_commands:
   route_id: leftsidebarpageup
   kind: registered
   title: Structure List PageUp
-  description: Page sidebar structure selection list upward.
+  description: Page the displayed sidebar category upward.
   category: Interface
   audience: player
   availability:
@@ -454,7 +454,7 @@ registered_commands:
   route_id: rightsidebarpageup
   kind: registered
   title: Unit List PageUp
-  description: Page sidebar unit selection list upward.
+  description: Page the displayed sidebar category upward.
   category: Interface
   audience: player
   availability:
@@ -484,7 +484,7 @@ registered_commands:
   route_id: leftsidebarpagedown
   kind: registered
   title: Structure List PageDown
-  description: Page sidebar structure selection list downward.
+  description: Page the displayed sidebar category downward.
   category: Interface
   audience: player
   availability:
@@ -499,7 +499,7 @@ registered_commands:
   route_id: rightsidebarpagedown
   kind: registered
   title: Unit List PageDown
-  description: Page sidebar unit selection list downward.
+  description: Page the displayed sidebar category downward.
   category: Interface
   audience: player
   availability:

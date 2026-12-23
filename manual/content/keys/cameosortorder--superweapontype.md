@@ -10,4 +10,4 @@ when_omitted:
 
 While [`SidebarSorting`](/keys/sidebarsorting/) is on, `CameoSortOrder=` orders superweapon cameos among themselves, lowest first. Cameos with equal values keep their order in `[SuperWeaponTypes]`. With sorting off, the value has no effect.
 
-Sorting always places superweapon cameos together at the top of the right strip, ahead of infantry, aircraft and vehicles. No value moves a superweapon below them or another cameo into the superweapon block. [The order of the strips](/systems/sidebar/#the-order-of-the-strips) covers the full ordering.
+In the Defenses & Powers category, superweapon cameos sort before structural defenses. No value moves a structural defense ahead of them. [The sidebar page](/systems/sidebar/#the-order-of-the-strips) covers how the order spans both cameo columns.

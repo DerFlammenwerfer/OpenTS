@@ -197,7 +197,6 @@ enum CameoGroupType {
 	CAMEO_GROUP_DEFENSE
 };
 
-static char const * CameoFilterLabels[SidebarClass::CAMEO_FILTER_COUNT] = {"M", "D", "I", "G", "A", "N"};
 static int const CameoFilterTooltipText[SidebarClass::CAMEO_FILTER_COUNT] = {
 	TXT_CAMEO_FILTER_MAIN_STRUCTURES,
 	TXT_CAMEO_FILTER_DEFENSES_AND_POWERS,
@@ -340,8 +339,85 @@ int SidebarClass::CameoFilterButtonClass::Draw_Me(int forced)
 	int original_x = X;
 	X += DrawOffsetX;
 	int drawn = TextButtonClass::Draw_Me(forced);
+	if (drawn && IsOn) {
+		int color = ColorSchemes[Get_Color_Scheme()]->Converter->Convert_Pixel(WHITE);
+		LogicalSurface->Draw_Rect(Rect(X + 1, Y + 1, Width - 2, Height - 2), color);
+	}
 	X = original_x;
 	return(drawn);
+}
+
+
+void SidebarClass::CameoFilterButtonClass::Draw_Text(char const *)
+{
+	int color = ColorSchemes[Get_Color_Scheme()]->Converter->Convert_Pixel(IsOn ? WHITE : LTGREY);
+	int center_x = X + Width / 2;
+	int center_y = Y + Height / 2;
+	Rect clip = LogicalSurface->Get_Rect();
+
+	auto line = [center_x, center_y, color, &clip](int x1, int y1, int x2, int y2) {
+		LogicalSurface->Draw_Line(clip, Point2D(center_x + x1, center_y + y1), Point2D(center_x + x2, center_y + y2), color);
+	};
+
+	switch (ID - BUTTON_CAMEO_FILTER) {
+		case CAMEO_FILTER_MAIN_STRUCTURES:
+			line(-8, -2, 0, -8);
+			line(0, -8, 8, -2);
+			line(-6, -2, -6, 7);
+			line(6, -2, 6, 7);
+			line(-6, 7, 6, 7);
+			line(-1, 7, -1, 2);
+			line(2, 7, 2, 2);
+			line(-1, 2, 2, 2);
+			break;
+
+		case CAMEO_FILTER_DEFENSES_AND_POWERS:
+			line(-7, -6, 7, -6);
+			line(-7, -6, -6, 2);
+			line(7, -6, 6, 2);
+			line(-6, 2, 0, 8);
+			line(6, 2, 0, 8);
+			break;
+
+		case CAMEO_FILTER_INFANTRY:
+			LogicalSurface->Draw_Ellipse(Point2D(center_x, center_y - 5), 2, 2, clip, color);
+			line(0, -2, 0, 4);
+			line(-5, 0, 5, 0);
+			line(0, 4, -4, 8);
+			line(0, 4, 4, 8);
+			break;
+
+		case CAMEO_FILTER_GROUND_VEHICLES:
+			LogicalSurface->Draw_Rect(Rect(center_x - 7, center_y + 2, 14, 4), color);
+			LogicalSurface->Draw_Rect(Rect(center_x - 5, center_y - 3, 10, 5), color);
+			LogicalSurface->Draw_Ellipse(Point2D(center_x, center_y - 3), 3, 2, clip, color);
+			line(2, -3, 8, -3);
+			break;
+
+		case CAMEO_FILTER_AIR_VEHICLES:
+			line(0, -8, 0, 8);
+			line(0, -2, -8, 2);
+			line(-8, 2, -3, 4);
+			line(0, -2, 8, 2);
+			line(8, 2, 3, 4);
+			line(0, 4, -5, 8);
+			line(-5, 8, 0, 7);
+			line(0, 4, 5, 8);
+			line(5, 8, 0, 7);
+			break;
+
+		case CAMEO_FILTER_NAVAL_VEHICLES:
+			LogicalSurface->Draw_Ellipse(Point2D(center_x, center_y - 4), 4, 4, clip, color);
+			line(0, 0, 0, 8);
+			line(-8, 0, 8, 0);
+			line(-8, 0, -7, 3);
+			line(-7, 3, -3, 6);
+			line(8, 0, 7, 3);
+			line(7, 3, 3, 6);
+			line(-3, 6, 0, 8);
+			line(3, 6, 0, 8);
+			break;
+	}
 }
 
 
@@ -559,9 +635,7 @@ void SidebarClass::Init_IO(void)
 		for (int index = 0; index < CAMEO_FILTER_COUNT; index++) {
 			CameoFilterButtonClass & button = CameoFilterButton[index];
 			button.ID = BUTTON_CAMEO_FILTER + index;
-			button.Set_Text(CameoFilterLabels[index]);
-			button.Set_Style(TextPrintType(TPF_6POINT|TPF_CENTER|TPF_METAL12));
-			button.Set_Size(8, 30);
+			button.Set_Size(CAMEO_FILTER_BUTTON_SIZE, CAMEO_FILTER_BUTTON_SIZE);
 			button.Set_Flags(GadgetClass::LEFTPRESS | GadgetClass::LEFTRELEASE);
 			button.IsSticky = true;
 			button.IsToggleType = true;
@@ -572,6 +646,8 @@ void SidebarClass::Init_IO(void)
 		Column[1].Init_IO(1);
 
 		Reposition_Sidebar();
+		Column[0].TopIndex = std::max(0, std::min(Column[0].TopIndex, Column[0].Max_Top_Index()));
+		Column[0].TopIndex -= Column[0].TopIndex % COLUMNS;
 
 		/*
 		**	If a game was loaded & the sidebar was enabled, pop it up now
@@ -901,7 +977,7 @@ bool SidebarClass::Add(RTTIType type, int id)
 		if (Column[column].Add(type, id)) {
 			Activate(1);
 			IsToRedraw = true;
-			Flag_To_Redraw();
+			Column[0].Flag_To_Redraw();
 			return(true);
 		}
 		return(false);
@@ -912,15 +988,14 @@ bool SidebarClass::Add(RTTIType type, int id)
 
 
 /***********************************************************************************************
- * SidebarClass::Scroll -- Handles scrolling the sidebar object strip.                         *
+ * SidebarClass::Scroll -- Handles scrolling the selected category view.                       *
  *                                                                                             *
- *    This routine is used to scroll the sidebar strip of objects. The strip appears whenever  *
- *    a building is selected that can produce units. If the number of units to produce is      *
- *    greater than what the sidebar can hold, this routine is used to scroll the other object  *
- *    into view so they can be selected.                                                       *
+ *    This routine scrolls the selected category's shared two-column cameo view.               *
  *                                                                                             *
  * INPUT:   up -- Should the scroll be upwards? Upward scrolling reveals object that are       *
  *                later in the list of objects.                                                *
+ *          column -- -1 identifies a sidebar-wide command; other values identify either      *
+ *                     column's control. Both use the shared category view.                    *
  *                                                                                             *
  * OUTPUT:  bool; Did scrolling occur?                                                         *
  *                                                                                             *
@@ -936,28 +1011,19 @@ bool SidebarClass::Scroll(bool up, int column)
 	}
 
 	if (column == -1) {
-		bool scr = false;
 		if (Column[0].Scroll(up)) {
-			scr = true;
-		}
-		if (Column[1].Scroll(up)) {
-			scr = true;
-		}
-		if (scr) {
 			IsToRedraw = true;
-			Flag_To_Redraw();
+			Column[0].Flag_To_Redraw();
 			return(true);
 		}
-		if (!scr) {
-			Sound_Effect(Rule->ScoldSound);
-		}
+		Sound_Effect(Rule->ScoldSound);
 		return(false);
 	}
 
-	if (Column[column].Scroll(up)) {
+	if (Column[0].Scroll(up)) {
 		// No need to redraw the whole sidebar juts because we scrolled a strip is there? ST - 10/15/96 7:29PM
 		//IsToRedraw = true;
-		Flag_To_Redraw();
+		Column[0].Flag_To_Redraw();
 		return(true);
 	}
 
@@ -966,39 +1032,29 @@ bool SidebarClass::Scroll(bool up, int column)
 
 
 /// <summary>
-/// Handles paging the sidebar object strips.
-/// This routine works just like Scroll, save that the strips move a whole screenful of
-/// objects at a time. The player is scolded with a sound effect when there is nothing left
-/// in that direction to page to.
+/// Pages the selected category's shared two-column view.
+/// A sidebar-wide command plays the scold sound when the view cannot move; column-specific
+/// commands stay silent.
 /// </summary>
 /// <param name="up">Should the paging be upwards?</param>
-/// <param name="column">The strip to page, or -1 to page both of them together.</param>
+/// <param name="column">A column-specific command, or -1 for a sidebar-wide command.</param>
 /// <returns>bool; Did any paging occur?</returns>
 bool SidebarClass::Page(bool up, int column)
 {
 	if (column == -1) {
-		bool scr = false;
 		if (Column[0].Page(up)) {
-			scr = true;
-		}
-		if (Column[1].Page(up)) {
-			scr = true;
-		}
-		if (scr) {
 			IsToRedraw = true;
-			Flag_To_Redraw();
+			Column[0].Flag_To_Redraw();
 			return(true);
 		}
-		if (!scr) {
-			Sound_Effect(Rule->ScoldSound);
-		}
+		Sound_Effect(Rule->ScoldSound);
 		return(false);
 	}
 
-	if (Column[column].Page(up)) {
+	if (Column[0].Page(up)) {
 		// No need to redraw the whole sidebar juts because we scrolled a strip is there? ST - 10/15/96 7:29PM
 		//IsToRedraw = true;
-		Flag_To_Redraw();
+		Column[0].Flag_To_Redraw();
 		return(true);
 	}
 	return(false);
@@ -1291,7 +1347,7 @@ void SidebarClass::Recalc(void)
 	}
 	if (redraw) {
 		IsToRedraw = true;
-		Flag_To_Redraw();
+		Column[0].Flag_To_Redraw();
 	}
 }
 
@@ -1650,16 +1706,13 @@ bool SidebarClass::StripClass::Add(RTTIType type, int id)
 
 
 /***********************************************************************************************
- * SidebarClass::StripClass::Scroll -- Causes the side strip to scroll.                        *
+ * SidebarClass::StripClass::Scroll -- Causes the shared category view to scroll.              *
  *                                                                                             *
- *    Use this routine to flag the side strip to scroll. The direction scrolled is controlled  *
- *    by the parameter. Scrolling is merely initiated by this routine. Subsequent calls to     *
- *    the AI function and the Draw_It function are required to properly give the appearance    *
- *    of scrolling.                                                                            *
+ *    This routine starts a one-row scroll of the shared category view.                        *
  *                                                                                             *
- * INPUT:   bool; Should the side strip scroll UP? If it is to scroll down then pass false.    *
+ * INPUT:   bool; Should the shared category view scroll UP? Pass false to scroll down.         *
  *                                                                                             *
- * OUTPUT:  bool; Was the side strip started to scroll in the desired direction?               *
+ * OUTPUT:  bool; Did the shared view start scrolling in the desired direction?                *
  *                                                                                             *
  * WARNINGS:   none                                                                            *
  *                                                                                             *
@@ -1669,33 +1722,34 @@ bool SidebarClass::StripClass::Add(RTTIType type, int id)
  *=============================================================================================*/
 bool SidebarClass::StripClass::Scroll(bool up)
 {
+	StripClass & strip = Map.Column[0];
 	if (up) {
-		if (!TopIndex) return(false);
-		Scroller--;
+		if (!strip.TopIndex) return(false);
+		strip.Scroller--;
 	} else {
-		if (TopIndex+Map.Max_Visible() >= Visible_Count()) return(false);
-		Scroller++;
+		if (strip.TopIndex >= strip.Max_Top_Index()) return(false);
+		strip.Scroller++;
 	}
 	return(true);
 }
 
 
 /// <summary>
-/// Causes the side strip to scroll by a whole page.
-/// Use this routine to flag the side strip to move a full screenful of cameos rather than
-/// the single one that Scroll would move. As with scrolling, this routine only starts the
-/// motion; the AI and Draw_It routines carry it out.
+/// Pages the shared category view by a full screen of cameos.
+/// The AI and drawing routines carry out the motion.
 /// </summary>
-/// <param name="up">Should the side strip page UP? If it is to page down then pass false.</param>
-/// <returns>bool; Was the side strip started to page in the desired direction?</returns>
+/// <param name="up">Should the view page up? If it is to page down then pass false.</param>
+/// <returns>bool; Did the shared view start paging in the desired direction?</returns>
 bool SidebarClass::StripClass::Page(bool up)
 {
+	StripClass & strip = Map.Column[0];
+	int page_size = Map.Max_Visible() * COLUMNS;
 	if (up) {
-		if (!TopIndex) return(false);
-		Scroller-=Map.Max_Visible();
+		if (!strip.TopIndex) return(false);
+		strip.Scroller-=page_size;
 	} else {
-		if (TopIndex+Map.Max_Visible() >= Visible_Count()) return(false);
-		Scroller+=Map.Max_Visible();
+		if (strip.TopIndex >= strip.Max_Top_Index()) return(false);
+		strip.Scroller+=page_size;
 	}
 	return(true);
 }
@@ -1704,9 +1758,12 @@ bool SidebarClass::StripClass::Page(bool up)
 int SidebarClass::StripClass::Visible_Count(void) const
 {
 	int count = 0;
-	for (int index = 0; index < BuildableCount; index++) {
-		if (Cameo_Filter_For(Buildables[index]) == FilterCategory) {
-			count++;
+	for (int column = 0; column < COLUMNS; column++) {
+		StripClass const & strip = Map.Column[column];
+		for (int index = 0; index < strip.BuildableCount; index++) {
+			if (Cameo_Filter_For(strip.Buildables[index]) == Map.Column[0].FilterCategory) {
+				count++;
+			}
 		}
 	}
 	return(count);
@@ -1719,38 +1776,64 @@ SidebarClass::StripClass::BuildType const * SidebarClass::StripClass::Visible_Bu
 		return(NULL);
 	}
 
-	for (int buildable = 0; buildable < BuildableCount; buildable++) {
-		if (Cameo_Filter_For(Buildables[buildable]) == FilterCategory) {
-			if (index == 0) {
-				return(&Buildables[buildable]);
+	int next_buildable[COLUMNS] = {};
+	for (;;) {
+		BuildType const * next[COLUMNS] = {};
+
+		for (int column = 0; column < COLUMNS; column++) {
+			StripClass const & strip = Map.Column[column];
+			while (next_buildable[column] < strip.BuildableCount
+				&& Cameo_Filter_For(strip.Buildables[next_buildable[column]]) != Map.Column[0].FilterCategory) {
+				next_buildable[column]++;
 			}
-			index--;
+			if (next_buildable[column] < strip.BuildableCount) {
+				next[column] = &strip.Buildables[next_buildable[column]];
+			}
 		}
+
+		if (next[0] == NULL && next[1] == NULL) {
+			return(NULL);
+		}
+
+		int column = 0;
+		if (next[0] == NULL
+			|| (next[1] != NULL && Options.SidebarSorting && Cameo_Order(*next[1]) < Cameo_Order(*next[0]))) {
+			column = 1;
+		}
+
+		if (index == 0) {
+			return(next[column]);
+		}
+		next_buildable[column]++;
+		index--;
 	}
-	return(NULL);
 }
 
 
 int SidebarClass::StripClass::Visible_Index_Of(BuildType const & entry) const
 {
-	int visible_index = 0;
-	for (int index = 0; index < BuildableCount; index++) {
-		if (Cameo_Filter_For(Buildables[index]) == FilterCategory) {
-			if (Buildables[index] == entry) {
-				return(visible_index);
-			}
-			visible_index++;
+	for (int index = 0; index < Visible_Count(); index++) {
+		BuildType const * visible = Visible_Buildable_At(index);
+		if (visible != NULL && *visible == entry) {
+			return(index);
 		}
 	}
 	return(-1);
 }
 
 
+int SidebarClass::StripClass::Max_Top_Index(void) const
+{
+	int visible_slots = Map.Max_Visible() * COLUMNS;
+	int max_top_index = std::max(0, Visible_Count() - visible_slots);
+	return((max_top_index + COLUMNS - 1) / COLUMNS * COLUMNS);
+}
+
+
 /***********************************************************************************************
- * SidebarClass::StripClass::Flag_To_Redraw -- Flags the sidebar strip to be redrawn.          *
+ * SidebarClass::StripClass::Flag_To_Redraw -- Flags both cameo columns to be redrawn.         *
  *                                                                                             *
- *    This utility routine is called when something changes on the sidebar and it must be      *
- *    reflected the next time drawing is performed.                                            *
+ *    This utility routine is called when something changes in the shared category view.       *
  *                                                                                             *
  * INPUT:   none                                                                               *
  *                                                                                             *
@@ -1763,7 +1846,9 @@ int SidebarClass::StripClass::Visible_Index_Of(BuildType const & entry) const
  *=============================================================================================*/
 void SidebarClass::StripClass::Flag_To_Redraw(void)
 {
-	IsToRedraw = true;
+	for (int column = 0; column < COLUMNS; column++) {
+		Map.Column[column].IsToRedraw = true;
+	}
 	Map.Flag_To_Redraw();
 }
 
@@ -1795,7 +1880,7 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, Point2D const & xy)
 	bool redraw = false;
 
 	// Ordering waits out a slide so that the strip never moves under a scroll in progress.
-	if (IsToSort && !IsScrolling) {
+	if (IsToSort && !Map.Column[0].IsScrolling) {
 		if (Options.SidebarSorting) {
 			Sort();
 			redraw = true;
@@ -1837,8 +1922,9 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, Point2D const & xy)
 	**	Reflect the scroll desired direction/value into the scroll
 	**	logic handler. This might result in up or down scrolling.
 	*/
-	if (!IsScrolling && Scroller) {
-		if (Visible_Count() <= Map.Max_Visible()) {
+	if (ID == 0 && !IsScrolling && Scroller) {
+		int visible_slots = Map.Max_Visible() * COLUMNS;
+		if (Visible_Count() <= visible_slots) {
 			Scroller = 0;
 		} else {
 
@@ -1854,12 +1940,12 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, Point2D const & xy)
 					Scroller++;
 					IsScrollingDown = false;
 					IsScrolling = true;
-					TopIndex--;
+					TopIndex -= COLUMNS;
 					Slid = 0;
 				}
 
 			} else {
-				if (TopIndex+Map.Max_Visible() >= Visible_Count()) {
+				if (TopIndex >= Max_Top_Index()) {
 					Scroller = 0;
 				} else {
 					Scroller--;
@@ -1880,7 +1966,7 @@ bool SidebarClass::StripClass::AI(KeyNumType & input, Point2D const & xy)
 			if (Slid <= 0) {
 				IsScrolling = false;
 				Slid = 0;
-				TopIndex++;
+				TopIndex += COLUMNS;
 			}
 		} else {
 			Slid += SCROLL_RATE;
@@ -1953,7 +2039,7 @@ char const * SidebarClass::StripClass::Help_Text(int id)
 {
 	static std::string text = "";
 
-	int i = id + TopIndex;
+	int i = Map.Column[0].TopIndex + id * COLUMNS + ID;
 
 	if (GameActive) {
 		BuildType const * entry = Visible_Buildable_At(i);
@@ -2028,13 +2114,16 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 		**	Loop through all the buildable objects that are visible in the strip and render
 		**	them. Their Y offset may be adjusted if the strip is in the process of scrolling.
 		*/
-		for (int i = 0; i < Map.Max_Visible() + (IsScrolling ? 1 : 0); i++) {
+		bool scrolling = Map.Column[0].IsScrolling;
+		int top_index = Map.Column[0].TopIndex;
+		int slid = Map.Column[0].Slid;
+		for (int i = 0; i < Map.Max_Visible() + (scrolling ? 1 : 0); i++) {
 			ShapeSet const * shapefile = NULL;
 
-			int index = i+TopIndex;
+			int index = top_index + i * COLUMNS + ID;
 			BuildType const * entry = Visible_Buildable_At(index);
 			int x = X;
-			int y = COLUMN_ONE_Y + i * OBJECT_HEIGHT;
+			int y = Y + i * OBJECT_HEIGHT;
 
 			bool production = false;
 			bool completed = false;
@@ -2047,8 +2136,8 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 			/*
 			**	If the strip is scrolling, then the offset is adjusted accordingly.
 			*/
-			if (IsScrolling) {
-				y -= OBJECT_HEIGHT - Slid;
+			if (scrolling) {
+				y -= OBJECT_HEIGHT - slid;
 			}
 
 			char const * name = NULL;
@@ -2214,7 +2303,7 @@ void SidebarClass::StripClass::Draw_It(bool complete)
 			}
 		}
 
-		LastSlid = Slid;
+		LastSlid = Map.Column[0].Slid;
 
 	} else {
 
@@ -2259,11 +2348,11 @@ bool SidebarClass::StripClass::Recalc(void)
 	}
 
 	bool scroll = false;
-	int max_visible = Map.Max_Visible();
+	int max_visible = Map.Max_Visible() * COLUMNS;
 	BuildType * unshifted = new BuildType[max_visible];
 
 	for (int i = 0; i < max_visible; i++) {
-		BuildType const * entry = Visible_Buildable_At(i + TopIndex);
+		BuildType const * entry = Visible_Buildable_At(i + Map.Column[0].TopIndex);
 		if (entry != NULL) {
 			unshifted[i] = *entry;
 		}
@@ -2344,13 +2433,14 @@ bool SidebarClass::StripClass::Recalc(void)
 		}
 
 		if (got_old && got_new) {
-			TopIndex = newpos - oldpos;
-			TopIndex = std::max(0, std::min(TopIndex, visible_count - max_visible));
+			Map.Column[0].TopIndex = std::max(0, newpos - oldpos);
+			Map.Column[0].TopIndex -= Map.Column[0].TopIndex % COLUMNS;
+			Map.Column[0].TopIndex = std::max(0, std::min(Map.Column[0].TopIndex, Max_Top_Index()));
 		} else {
-			TopIndex = 0;
+			Map.Column[0].TopIndex = 0;
 		}
 	} else {
-		TopIndex = std::max(0, std::min(TopIndex, Visible_Count() - max_visible));
+		Map.Column[0].TopIndex = std::max(0, std::min(Map.Column[0].TopIndex, Max_Top_Index()));
 	}
 
 	delete[] unshifted;
@@ -2359,9 +2449,9 @@ bool SidebarClass::StripClass::Recalc(void)
 
 
 /// <summary>
-/// Puts this strip's entries into the order the sidebar specifies.
-/// A strip that has been scrolled keeps the cameo on its top row there. The order is a
-/// display concern only; membership and production are untouched.
+/// Puts this list's entries into the order the sidebar specifies.
+/// A scrolled category view keeps its top row where it is. The order is a display concern only;
+/// membership and production are untouched.
 /// </summary>
 void SidebarClass::StripClass::Sort(void)
 {
@@ -2371,7 +2461,7 @@ void SidebarClass::StripClass::Sort(void)
 		return;
 	}
 
-	BuildType const * anchor = Visible_Buildable_At(TopIndex);
+	BuildType const * anchor = Visible_Buildable_At(Map.Column[0].TopIndex);
 	if (anchor == NULL) {
 		anchor = &Buildables[0];
 	}
@@ -2400,13 +2490,13 @@ void SidebarClass::StripClass::Sort(void)
 	}
 
 	// A strip resting at its top stays there rather than following what was on that row.
-	if (TopIndex > 0) {
+	if (Map.Column[0].TopIndex > 0) {
 		int anchor_index = Visible_Index_Of(anchor_entry);
 		if (anchor_index >= 0) {
-			TopIndex = anchor_index;
+			Map.Column[0].TopIndex = anchor_index - anchor_index % COLUMNS;
 		}
 	}
-	TopIndex = std::max(0, std::min(TopIndex, Visible_Count() - Map.Max_Visible()));
+	Map.Column[0].TopIndex = std::max(0, std::min(Map.Column[0].TopIndex, Max_Top_Index()));
 
 	// A tooltip on screen holds a copy of its text and outlives the cameo it describes.
 	if (ToolTips != NULL) {
@@ -2491,7 +2581,7 @@ int SidebarClass::StripClass::SelectClass::Action(unsigned flags, KeyNumType & k
 		return(1);
 	}
 
-	int index = Strip->TopIndex + Index;
+	int index = Map.Column[0].TopIndex + Index * COLUMNS + Strip->ID;
 	StripClass::BuildType const * entry = Strip->Visible_Buildable_At(index);
 	if (entry == NULL) {
 		return(BASECLASS::Action(flags, key));
@@ -2893,7 +2983,7 @@ void SidebarClass::Reposition_Sidebar(void)
 
 	for (int category = 0; category < CAMEO_FILTER_COUNT; category++) {
 		CameoFilterButtonClass & button = CameoFilterButton[category];
-		button.Set_Position(SidebarRect.X, SidebarRect.Y + Column[0].Y + category * 32);
+		button.Set_Position(SidebarRect.X, SidebarRect.Y + Column[0].Y + category * CAMEO_FILTER_BUTTON_SPACING);
 		button.Flag_To_Redraw();
 		button.DrawOffsetX = -SidebarRect.X;
 	}

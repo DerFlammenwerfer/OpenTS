@@ -1,6 +1,6 @@
 ---
 title: Sidebar and build queue
-summary: "Lists what the player can build as two strips of cameos, shows each order's progress on its cameo, and turns clicks into production orders."
+summary: "Lists what the player can build as two columns of cameos, shows each order's progress on its cameo, and turns clicks into production orders."
 category: interface-controls
 keys:
   - Cameo
@@ -26,23 +26,23 @@ related:
     id: diplomacy
 ---
 
-The sidebar is the fixed-width panel along one edge of the screen. From the top down it holds the credit readout, the radar pane, four mode buttons, and two strips of cameos with the power bar running down their left side. The panel stays up for the whole match. An observer gets the panel with both strips empty.
+The sidebar is the fixed-width panel along one edge of the screen. From the top down it holds the credit readout, the radar pane, four mode buttons, and two cameo columns. The power bar sits between the filter buttons and the cameos. The panel stays up for the whole match. An observer gets the panel with both columns empty.
 
-Six vertical buttons to the left of the power bar filter both cameo strips by category. Main Structures is selected in a new or loaded game, and each button's tooltip gives the full category name. Defenses & Powers includes walls, gates, structures grouped with base defenses, and superweapon cameos. Ground Vehicles includes unit types without [`Naval=yes`](/keys/naval/#scope-unittype); Naval Vehicles includes those with it. Aircraft and infantry have their own categories.
+Six square buttons to the left of the power bar filter cameos by category. Their house, shield, person, tank, airplane, and anchor icons represent Main Structures, Defenses & Powers, Infantry, Ground Vehicles, Air Vehicles, and Naval Vehicles. The selected icon is brighter, and each button's tooltip gives the full category name. Main Structures is selected in a new or loaded game. Defenses & Powers includes walls, gates, structures grouped with base defenses, and superweapon cameos. Ground Vehicles includes unit types without [`Naval=yes`](/keys/naval/#scope-unittype); Naval Vehicles includes those with it. Aircraft and infantry have their own categories.
 
 ## What the strips list
 
-A cameo appears on a strip when one of the player's structures offers its type. A structure makes offers only while it is on the map, discovered by the player, switched on, and not being sold or queued to be sold.
+A cameo enters a sidebar list when one of the player's structures offers its type. A structure makes offers only while it is on the map, discovered by the player, switched on, and not being sold or queued to be sold.
 
-Each such structure offers a whole category at once: every type in the list its [`Factory=`](/keys/factory/) names (`[BuildingTypes]`, `[VehicleTypes]`, `[InfantryTypes]` or `[AircraftTypes]`). A type reaches the strip only if [the house may build it](/systems/production/#what-a-house-may-build) and some structure the house owns could produce it. The build limit is the one exception: a type the house already owns as many of as a positive [`BuildLimit=`](/keys/buildlimit/) allows still reaches the strip, darkened. A type already on the strip is not added again.
+Each such structure offers a whole category at once: every type in the list its [`Factory=`](/keys/factory/) names (`[BuildingTypes]`, `[VehicleTypes]`, `[InfantryTypes]` or `[AircraftTypes]`). A type reaches a sidebar list only if [the house may build it](/systems/production/#what-a-house-may-build) and some structure the house owns could produce it. The build limit is the one exception: a type the house already owns as many of as a positive [`BuildLimit=`](/keys/buildlimit/) allows still reaches the list, darkened. A type already on its list is not added again.
 
-The left strip holds structures. The right strip holds everything else: vehicles, infantry, aircraft and [superweapon cameos](/systems/superweapons/#the-sidebar-cameo). The category buttons limit which entries from both strips are visible.
+The structure list holds structures. The unit list holds vehicles, infantry, aircraft and [superweapon cameos](/systems/superweapons/#the-sidebar-cameo). The selected category draws its cameos across both columns.
 
 ### The order of the strips
 
-By default each strip is kept in a fixed order that depends only on the rules, so the same rules give the same strip whatever order the cameos were added in. Entries are compared on each of the following in turn, and the first difference decides. No two entries can tie on all four.
+With [`SidebarSorting=yes`](/keys/sidebarsorting/), cameos in the selected category are ordered across both columns by the rules, regardless of which list holds them or the order in which they were added. Entries are compared on each of the following in turn, and the first difference decides.
 
-1. **Kind.** Superweapons, then infantry, then aircraft, then vehicles, then structures. Only the right strip holds more than one kind.
+1. **Kind.** Superweapons, then infantry, then aircraft, then vehicles, then structures.
 2. **[`CameoSortOrder=`](/keys/cameosortorder/)**, lowest first.
 3. **Group**, for structures only: ordinary buildings, then walls, then gates, then base defenses. A type that fits more than one group takes the first of them in this order.
    - A wall is a type with [`Wall=`](/keys/wall/#scope-buildingtype), [`FirestormWall=`](/keys/firestormwall/), [`LaserFence=`](/keys/laserfence/) or [`LaserFencePost=`](/keys/laserfencepost/).
@@ -58,17 +58,17 @@ CameoSortOrder=10           ; where this type's cameo sits among the structures
 SortCameoAsBaseDefense=yes  ; group it with the base defenses
 ```
 
-[`SidebarSorting=no`](/keys/sidebarsorting/) turns this order off. Each new cameo then goes to the end of its strip, and types offered together by one structure keep their declaration order.
+With [`SidebarSorting=no`](/keys/sidebarsorting/), the structure list's cameos appear before the unit list's cameos, and each list keeps its existing order. Types offered together by one structure keep their declaration order.
 
-A strip is sorted again whenever a cameo is added to it, and after a saved game is loaded, because the rules or the sorting setting may have changed since the save. If the strip has been scrolled, the cameo on its top row stays on the top row. Sorting does not affect production in progress.
+With sorting on, each list is sorted again whenever a cameo is added and after a saved game is loaded, because the rules may have changed since the save. If the category view has been scrolled, its top row stays in place. Sorting does not affect production in progress.
 
 Adding a cameo plays the new-construction-options announcement. Superweapon cameos are added without it, and so is every cameo added while a scenario is still being set up.
 
-Each strip holds up to 225 cameos and shows at most 60 at a time. The arrows below the strip scroll through the rest. A type offered to a full strip is left off it, whatever its place in the order. The right strip is the one likely to fill, because vehicles, infantry, aircraft and superweapons all share it.
+Each list holds up to 225 cameos. The two columns show up to 60 rows each, and the arrows below either column scroll the shared category view. A type offered to a full list is left off it, whatever its place in the order. The unit list is the one likely to fill, because vehicles, infantry, aircraft and superweapons all share it.
 
 ### What removes a cameo
 
-The strips are checked again after events that can change what the player may build, and a cameo is removed if its type fails the check. This check is looser than the one that added the cameo. Of the four gates in [what a house may build](/systems/production/#what-a-house-may-build), it applies only the build limit, unless [`RecheckPrerequisites=yes`](/keys/recheckprerequisites/) makes it apply all four.
+Both lists are checked again after events that can change what the player may build, and a cameo is removed if its type fails the check. This check is looser than the one that added the cameo. Of the four gates in [what a house may build](/systems/production/#what-a-house-may-build), it applies only the build limit, unless [`RecheckPrerequisites=yes`](/keys/recheckprerequisites/) makes it apply all four.
 
 A cameo is removed when **Any of** these is true:
 
@@ -91,7 +91,7 @@ With `RecheckPrerequisites` off, selling or losing a structure named in a type's
 With [`RecheckPrerequisites=yes`](/keys/recheckprerequisites/), the cameo is removed at the next check. Every copy of that type the factory holds, queued or in production, is canceled with it.
 :::
 
-When a cameo is removed, the rest of the strip closes up. The topmost cameo that was visible before the removal and is still on the strip stays on the row it occupied, as far as the strip's length allows. If none of the visible cameos is left, the strip returns to its top.
+When a cameo is removed, the rest of the category view closes up. The topmost cameo that was visible before the removal and is still listed stays on the row it occupied, as far as the view's length allows. If none of the visible cameos is left, the view returns to its top.
 
 ## What a cameo shows
 
@@ -154,24 +154,24 @@ The cameo of the outstanding structure order still answers: a left click resumes
 
 ## Scrolling the strips
 
-The two arrows below each strip scroll that strip alone. A left click moves it one row and a right click moves it a screenful. Clicking an arrow that has nowhere left to go plays [`ScoldSound`](/keys/scoldsound/).
+The arrows below either column scroll the selected category across both columns. A left click moves it one row and a right click moves it a screenful. Clicking an arrow that has nowhere left to go plays [`ScoldSound`](/keys/scoldsound/).
 
-Twelve commands do the same from the keyboard. Each motion has three commands: one moves both strips, and the other two move one strip each.
+Twelve keyboard commands scroll the same category view. The command names still distinguish the structure and unit lists, but those commands now move the shared view.
 
-| Motion | Both strips | Structures only | Everything else only |
-| --- | --- | --- | --- |
-| One row up | [Sidebar Up](/commands/sidebarup/) | [Structure List up](/commands/leftsidebarup/) | [Unit List Up](/commands/rightsidebarup/) |
-| One row down | [Sidebar Down](/commands/sidebardown/) | [Structure List Down](/commands/leftsidebardown/) | [Unit List Down](/commands/rightsidebardown/) |
-| A screenful up | [Sidebar PageUp](/commands/sidebarpageup/) | [Structure List PageUp](/commands/leftsidebarpageup/) | [Unit List PageUp](/commands/rightsidebarpageup/) |
-| A screenful down | [Sidebar PageDown](/commands/sidebarpagedown/) | [Structure List PageDown](/commands/leftsidebarpagedown/) | [Unit List PageDown](/commands/rightsidebarpagedown/) |
+| Motion | Commands |
+| --- | --- |
+| One row up | [Sidebar Up](/commands/sidebarup/), [Structure List up](/commands/leftsidebarup/), [Unit List Up](/commands/rightsidebarup/) |
+| One row down | [Sidebar Down](/commands/sidebardown/), [Structure List Down](/commands/leftsidebardown/), [Unit List Down](/commands/rightsidebardown/) |
+| A screenful up | [Sidebar PageUp](/commands/sidebarpageup/), [Structure List PageUp](/commands/leftsidebarpageup/), [Unit List PageUp](/commands/rightsidebarpageup/) |
+| A screenful down | [Sidebar PageDown](/commands/sidebarpagedown/), [Structure List PageDown](/commands/leftsidebarpagedown/), [Unit List PageDown](/commands/rightsidebarpagedown/) |
 
 Turning the mouse wheel forward runs Sidebar Up, and turning it back runs Sidebar Down, wherever the pointer is.
 
 :::caution[When the scroll commands play ScoldSound]
-The four both-strips commands, including the mouse wheel, play `ScoldSound` only when neither strip can move. A strip already at its end stays silent as long as the other one still moves. The eight one-strip commands never play it, although the arrow buttons for the same motion do.
+The four sidebar-wide commands, including the mouse wheel, play `ScoldSound` only when the category view cannot move. The eight structure-list and unit-list commands never play it, although the arrow buttons do.
 :::
 
-A strip moves one whole row per update, so a screenful takes one update per row. A partly scrolled row is never drawn.
+The category view moves one whole row per update, so a screenful takes one update per row. Both columns stay aligned while it scrolls.
 
 ## The rest of the panel
 
@@ -207,11 +207,11 @@ The four buttons above the strips toggle the same modes as [Repair Mode](/comman
 
 ## What is fixed in the engine
 
-No setting changes the panel's layout. Its width, the number of strips, their positions, the size of a cameo slot and the 225-entry capacity are fixed in the engine. So are the one-row scroll step, the timing of the power bar's blink, and the timing of the radar animation.
+No setting changes the panel's layout. Its width, the number of cameo columns, their positions, the size of a cameo slot and the 225-entry list capacity are fixed in the engine. So are the one-row scroll step, the timing of the power bar's blink, and the timing of the radar animation.
 
 The panel always sits on the right edge of the screen. Neither `sun.ini` nor the rules can move it.
 
-The number of cameo slots a strip shows depends on the screen height. It is the panel height left after the backdrop's top piece and bottom cap, divided by the height of the repeating middle piece, up to a maximum of 60. A taller screen therefore shows more cameos and a shorter one fewer. On a screen with room for more than 60 rows, the backdrop ends below the sixtieth slot and does not reach the bottom of the screen.
+The number of cameo rows each column shows depends on the screen height. It is the panel height left after the backdrop's top piece and bottom cap, divided by the height of the repeating middle piece, up to a maximum of 60. A taller screen therefore shows more cameos and a shorter one fewer. On a screen with room for more than 60 rows, the backdrop ends below the sixtieth row and does not reach the bottom of the screen.
 
 The art filenames are fixed as well. The table lists each file the panel loads and what it draws.
 
@@ -219,7 +219,7 @@ The art filenames are fixed as well. The table lists each file the panel loads a
 | --- | --- |
 | `SIDE1.SHP`, `SIDE2.SHP`, `SIDE3.SHP` | The backdrop's top piece, its repeating middle piece and its bottom cap |
 | `ADDON.SHP` | The trim panel below the bottom cap |
-| `R-UP.SHP`, `R-DN.SHP` | The scroll arrows, shared by both strips |
+| `R-UP.SHP`, `R-DN.SHP` | The scroll arrows below both cameo columns |
 | `REPAIR.SHP`, `SELL.SHP`, `POWER.SHP`, `WAYP.SHP` | The four mode buttons |
 | `GCLOCK2.SHP`, `RCLOCK2.SHP` | The build clock and the recharge clock |
 | `DARKEN.SHP` | The overlay drawn over a darkened cameo |

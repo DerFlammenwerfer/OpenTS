@@ -64,9 +64,10 @@ class SidebarClass : public PowerClass
 			SIDE_BODY_Y=138,				/// Y position where the sidebar body (below the radar) begins.
 			CREDITS_HEIGHT=16,				/// Height of the credits readout area at the top of the sidebar.
 
-			COLUMN_ONE_X=24,				// Sidestrip upper left coordinates...
+			CAMEO_COLUMN_OFFSET=12,
+			COLUMN_ONE_X=24+CAMEO_COLUMN_OFFSET,	// Sidestrip upper left coordinates...
 			COLUMN_ONE_Y=26,
-			COLUMN_TWO_X=92,
+			COLUMN_TWO_X=92+CAMEO_COLUMN_OFFSET,
 			COLUMN_TWO_Y=26,
 
 			BUTTON_ONE_X=31,				// Left button X coordinate.
@@ -76,6 +77,8 @@ class SidebarClass : public PowerClass
 			GADGET_CAMEO=1000,				/// Tooltip ID of the first cameo slot.
 			BUTTON_CAMEO_FILTER=300,		/// Tooltip ID of the first cameo filter button.
 			CAMEO_FILTER_COUNT=6,
+			CAMEO_FILTER_BUTTON_SIZE=22,
+			CAMEO_FILTER_BUTTON_SPACING=24,
 
 			COLUMNS=2						// Number of side strips on sidebar.
 		};
@@ -96,6 +99,9 @@ class SidebarClass : public PowerClass
 				virtual int Draw_Me(int forced=false) override;
 
 				int DrawOffsetX;
+
+			protected:
+				virtual void Draw_Text(char const * text) override;
 		};
 
 		static CameoFilterButtonClass CameoFilterButton[CAMEO_FILTER_COUNT];
@@ -362,6 +368,7 @@ class SidebarClass : public PowerClass
 				int Visible_Count(void) const;
 				BuildType const * Visible_Buildable_At(int index) const;
 				int Visible_Index_Of(BuildType const & entry) const;
+				int Max_Top_Index(void) const;
 
 				CameoFilterType FilterCategory;
 

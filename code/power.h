@@ -63,7 +63,7 @@ class PowerClass : public RadarClass
 	protected:
 		enum PowerEnums {
 			GADGET_POWER=999,
-			POWER_X=8,
+			POWER_X=24,
 			POWER_Y=25,
 			POWER_WIDTH=12,
 			POWER_PIP_HEIGHT=4,
